@@ -15,6 +15,91 @@
 #include "ui_layout.hpp"
 #include "install_obj.hpp"
 #include "ui_progressbar.hpp"
+#include "logger.hpp"
+
+#ifdef _WIN32
+#include <windows.h>
+#include <shobjidl.h>
+
+bool CreateShortcut(const std::wstring& targetPath,
+                    const std::wstring& shortcutPath,
+                    const std::wstring& description = L"",
+                    const std::wstring& workingDirectory = L"")
+{
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(hr)) {
+        cbu::log_error(false,"COM initialization failed.");
+        return false;
+    }
+
+    IShellLinkW* link = nullptr;
+    IPersistFile* persistFile = nullptr;
+    bool success = false;
+
+    hr = CoCreateInstance(
+        CLSID_ShellLink,
+        nullptr,
+        CLSCTX_INPROC_SERVER,
+        IID_IShellLinkW,
+        reinterpret_cast<void**>(&link));
+
+    if (FAILED(hr)) {
+        cbu::log_error(false,"Could not create Shell Link object.");
+        goto cleanup;
+    }
+
+    hr = link->SetPath(targetPath.c_str());
+    if (FAILED(hr)) {
+        cbu::log_error(false,"Could not set shortcut target.");
+        goto cleanup;
+    }
+
+    if (!description.empty()) {
+        hr = link->SetDescription(description.c_str());
+        if (FAILED(hr)) {
+            cbu::log_error(false,"Could not set shortcut description.");
+            goto cleanup;
+        }
+    }
+
+    if (!workingDirectory.empty()) {
+        hr = link->SetWorkingDirectory(workingDirectory.c_str());
+        if (FAILED(hr)) {
+            cbu::log_error(false,"Could not set shortcut working directory.");
+            goto cleanup;
+        }
+    }
+
+    hr = link->QueryInterface(
+        IID_IPersistFile,
+        reinterpret_cast<void**>(&persistFile));
+
+    if (FAILED(hr)) {
+        cbu::log_error(false,"Could not obtain IPersistFile interface.");
+        goto cleanup;
+    }
+
+    hr = persistFile->Save(shortcutPath.c_str(), TRUE);
+    if (FAILED(hr)) {
+        cbu::log_error(false,"Could not save shortcut.");
+        goto cleanup;
+    }
+
+    success = true;
+    cbu::log_success(false,"Shortcut created successfully.");
+
+    cleanup:
+    if (persistFile)
+        persistFile->Release();
+
+    if (link)
+        link->Release();
+
+    CoUninitialize();
+    return success;
+}
+
+#endif
 
 // #define INSTALL_FAKE
 
@@ -157,6 +242,17 @@ public:
                 bg->delete_object(title);
 
                 ExtractProgress *pgr = new ExtractProgress(pkg.get_pkg(),install_path,[this]() {
+#ifdef _WIN32
+                    fpath desktopPath = knownFolderPath(FOLDERID_Desktop);
+                    fpath programPath = knownFolderPath(FOLDERID_Programs);
+
+                    string lnk = pkg.name + ".exe";
+                    string nm = pkg.readable;
+
+                    bool res = CreateShortcut(install_path / pkg.exe,desktopPath / lnk,nm);
+                    bool res = CreateShortcut(install_path / pkg.exe,programPath / lnk,nm);
+#endif
+
                     content->clear_objects();
                     DoneScreen *scr = new DoneScreen([this]() {
                         engine_quit(0);
