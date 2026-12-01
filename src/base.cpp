@@ -246,10 +246,10 @@ public:
                     fpath desktopPath = cbu::knownFolderPath(FOLDERID_Desktop);
                     fpath programPath = cbu::knownFolderPath(FOLDERID_Programs);
 
-                    string lnk = pkg.name + ".exe";
-                    string nm = pkg.readable;
+                    string nm = pkg.readable_name;
+                    string lnk = nm + ".lnk";
 
-                    std::filesystem::path ipath = install_path / pkg.exe;
+                    std::filesystem::path ipath = install_path / (pkg.exe + ".exe");
                     bool res = CreateShortcut(ipath,std::filesystem::path(desktopPath / lnk),nm);
                     res = CreateShortcut(ipath,std::filesystem::path(programPath / lnk),nm);
 #endif
