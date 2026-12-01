@@ -86,7 +86,7 @@ bool CreateShortcut(const std::wstring& targetPath,
     }
 
     success = true;
-    cbu::log_success(false,"Shortcut created successfully.");
+    cbu::log_success("Shortcut created successfully.");
 
     cleanup:
     if (persistFile)
@@ -243,14 +243,15 @@ public:
 
                 ExtractProgress *pgr = new ExtractProgress(pkg.get_pkg(),install_path,[this]() {
 #ifdef _WIN32
-                    fpath desktopPath = knownFolderPath(FOLDERID_Desktop);
-                    fpath programPath = knownFolderPath(FOLDERID_Programs);
+                    fpath desktopPath = cbu::knownFolderPath(FOLDERID_Desktop);
+                    fpath programPath = cbu::knownFolderPath(FOLDERID_Programs);
 
                     string lnk = pkg.name + ".exe";
                     string nm = pkg.readable;
 
-                    bool res = CreateShortcut(install_path / pkg.exe,desktopPath / lnk,nm);
-                    bool res = CreateShortcut(install_path / pkg.exe,programPath / lnk,nm);
+                    std::filesystem::path ipath = install_path / pkg.exe;
+                    bool res = CreateShortcut(ipath,std::filesystem::path(desktopPath / lnk),nm);
+                    res = CreateShortcut(ipath,std::filesystem::path(programPath / lnk),nm);
 #endif
 
                     content->clear_objects();
